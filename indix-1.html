@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>QRコード15個 宝探しスキャナー</title>
+  <script src="https://unpkg.com" type="text/javascript"></script>
+  <style>
+    body {
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      background-color: #121826;
+      color: #ffffff;
+      text-align: center;
+      margin: 0;
+      padding: 15px;
+    }
+    h1 {
+      font-size: 1.4rem;
+      color: #38bdf8;
+      margin-bottom: 10px;
+    }
+    .panel-box {
+      background: #1e293b;
+      padding: 25px 20px;
+      border-radius: 12px;
+      max-width: 360px;
+      margin: 25px auto;
+    }
+    .lock-box {
+      border: 2px solid #ef4444;
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);
+    }
+    .ready-box {
+      display: none;
+      border: 2px solid #4ade80;
+      box-shadow: 0 0 15px rgba(74, 222, 128, 0.3);
+    }
+    .lock-title {
+      color: #ef4444;
+      font-size: 1.2rem;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+    .ready-title {
+      color: #4ade80;
+      font-size: 1.2rem;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+    .panel-box p, .panel-box label {
+      display: block;
+      font-size: 0.95rem;
+      color: #cbd5e1;
+      margin-bottom: 15px;
+      line-height: 1.5;
+    }
+    .lock-box input {
+      width: 200px;
+      padding: 10px;
+      font-size: 1.4rem;
+      font-weight: bold;
+      text-align: center;
+      letter-spacing: 3px;
+      border-radius: 8px;
+      border: 2px solid #38bdf8;
+      background: #0f172a;
+      color: #facc15;
+      margin-bottom: 10px;
+    }
+    #pass-error {
+      color: #f87171;
+      font-size: 0.95rem;
+      font-weight: bold;
+      min-height: 22px;
+      margin-bottom: 10px;
+    }
+    .status-bar {
+      display: none;
+      justify-content: space-around;
+      background: #1e293b;
+      padding: 10px;
+      border-radius: 10px;
+      margin: 10px auto;
+      max-width: 400px;
+      font-size: 1.1rem;
+      font-weight: bold;
+    }
+    .highlight { color: #facc15; }
+    #reader {
+      width: 100%;
+      max-width: 350px;
+      margin: 10px auto;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 3px solid #38bdf8;
+      background: #000;
+    }
+    #message {
+      min-height: 28px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      margin: 10px 0;
+      color: #4ade80;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      max-width: 400px;
+      margin: 15px auto;
+    }
+    .stamp {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 8px;
+      padding: 12px 0;
+      font-weight: bold;
+      font-size: 1rem;
+      color: #64748b;
+      transition: all 0.3s;
+    }
+    .stamp.found {
+      background: #facc15;
+      border-color: #fef08a;
+      color: #0f172a;
+      transform: scale(1.05);
+      box-shadow: 0 0 10px rgba(250, 204, 21, 0.6);
+    }
+    button {
+      background: #38bdf8;
+      color: #0f172a;
+      border: none;
+      padding: 14px 24px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      display: block;
+      width: 100%;
+      touch-action: manipulation;
+    }
+    button.start-green {
+      background: #4ade80;
+    }
+    button:active { transform: scale(0.96); }
+    #clear-screen {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(15, 23, 42, 0.95);
+      z-index: 100;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    #clear-screen h2 {
+      font-size: 2rem;
+      color: #facc15;
+      text-shadow: 0 0 15px #facc15;
+      margin-bottom: 10px;
+    }
+    #clear-screen button {
+      width: auto;
+      margin-top: 15px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🔍 QRコード宝探しスキャナー</h1>
+
+  <!-- ステップ1：最初のパスワードロック画面 -->
+  <div class="panel-box lock-box" id="lock-box">
+    <div class="lock-title">🔒 SECURITY LOCK</div>
+    <label for="pass-input">アクセスするには<br>8桁のパスワードを入力してください</label>
+    <input type="tel" id="pass-input" placeholder="00000000" maxlength="8" autocomplete="off">
+    <div id="pass-error"></div>
+    <button type="button" id="unlock-btn">🔓 ロック解除</button>
+  </div>
+
+  <!-- ステップ2：スタート待機画面 -->
+  <div class="panel-box ready-box" id="ready-box">
+    <div class="ready-title">🔓 ロック解除成功！</div>
+    <p>
+      部屋に隠された <strong>15個</strong> のQRコードを<br>
+      すべて見つけ出してください！<br><br>
+      準備ができたら下のボタンを押すと<br>
+      カメラが起動し、タイマーがスタートします。
+    </p>
+    <button type="button" id="start-btn" class="start-green">▶ ミッション開始（カメラ起動）</button>
+  </div>
+
+  <!-- ステップ3：ゲーム中のステータス表示 -->
+  <div class="status-bar" id="status-bar">
+    <div>残り: <span id="remain-count" class="highlight">15</span> 個</div>
+    <div>タイム: <span id="timer" class="highlight">00:00</span></div>
+  </div>
+
+  <div id="reader" style="display:none;"></div>
+  <div id="message"></div>
+
+  <!-- 15個のスタンプカード -->
+  <div class="grid" id="stamp-grid"></div>
+
+  <!-- クリア画面 -->
+  <div id="clear-screen">
+    <h2>🎉 ミッションコンプリート！ 🎉</h2>
+    <p style="font-size:1.2rem;">すべてのQRコードを見つけ出しました！</p>
+    <p style="font-size:1.5rem; font-weight:bold;">クリアタイム：<span id="final-time" class="highlight"></span></p>
+    <button type="button" onclick="location.reload()">もう一回あそぶ</button>
+  </div>
+
+  <script>
+    const ENCODED_PASS = "NzQ2OTQ0MDg=";
+    const TOTAL_QR = 15;
+
+    let foundSet = new Set();
+    let startTime = null;
+    let timerInterval = null;
+    let isCooldown = false;
+    let audioCtx = null;
+
+    // 安全に効果音を鳴らす関数（失敗してもプログラムを止めない）
+    function playSound(type) {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+
+        if (type === 'get') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.setValueAtTime(1320, now + 0.1);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else if (type === 'dup') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(150, now);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === 'clear') {
+          const notes = [523.25, 659.25, 783.99, 1046.50];
+          notes.forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.15);
+            gain.gain.setValueAtTime(0.3, now + idx * 0.15);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.15 + 0.5);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + idx * 0.15);
+            osc.stop(now + idx * 0.15 + 0.5);
+          });
+        }
+      } catch (e) {
+        console.log("Audio skipped:", e);
+      }
+    }
+
+    function checkPassword() {
+      const inputPass = document.getElementById('pass-input').value.trim();
+      const errorEl = document.getElementById('pass-error');
+
+      if (btoa(inputPass) === ENCODED_PASS) {
+        errorEl.textContent = '';
+        document.getElementById('lock-box').style.display = 'none';
+        document.getElementById('ready-box').style.display = 'block';
+        playSound('get');
+      } else {
+        errorEl.textContent = '❌ パスワードが違います！';
+        document.getElementById('pass-input').value = '';
+        playSound('dup');
+      }
+    }
+
+    document.getElementById('unlock-btn').addEventListener('click', checkPassword);
+    document.getElementById('pass-input').addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') checkPassword();
+    });
+
+    function startGame() {
+      document.getElementById('ready-box').style.display = 'none';
+      document.getElementById('status-bar').style.display = 'flex';
+      document.getElementById('remain-count').textContent = TOTAL_QR;
+      document.getElementById('reader').style.display = 'block';
+      document.getElementById('message').textContent = 'カメラをQRコードに向けてね！';
+      playSound('get');
+
+      const grid = document.getElementById('stamp-grid');
+      grid.innerHTML = '';
+      for (let i = 1; i <= TOTAL_QR; i++) {
+        const div = document.createElement('div');
+        div.className = 'stamp';
+        div.id = 'stamp-' + i;
+        div.textContent = '#' + i;
+        grid.appendChild(div);
+      }
+
+      startTime = Date.now();
+      timerInterval = setInterval(updateTimer, 1000);
+
+      if (typeof Html5Qrcode === 'undefined') {
+        document.getElementById('message').style.color = '#f87171';
+        document.getElementById('message').textContent = 'スキャナーの読み込みに失敗しました。ネット接続を確認してね。';
+        return;
+      }
+
+      const html5QrCode = new Html5Qrcode("reader");
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        onScanSuccess
+      ).catch(err => {
+        document.getElementById('message').style.color = '#f87171';
+        document.getElementById('message').textContent = 'カメラを起動できませんでした。許可設定を確認してね。';
+      });
+    }
+
