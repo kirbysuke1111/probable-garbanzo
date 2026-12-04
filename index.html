@@ -12,7 +12,7 @@
     .box{background:#1e293b;padding:25px 20px;border-radius:12px;max-width:360px;margin:25px auto}
     .lock{border:2px solid #ef4444}
     .ready{display:none;border:2px solid #4ade80}
-    input{width:200px;padding:10px;font-size:1.4rem;font-weight:bold;text-align:center;letter-spacing:3px;border-radius:8px;border:2px solid #38bdf8;background:#0f172a;color:#facc15;margin:10px 0}
+    input{width:220px;padding:10px;font-size:1.5rem;font-weight:bold;text-align:center;letter-spacing:4px;border-radius:8px;border:2px solid #38bdf8;background:#0f172a;color:#facc15;margin:12px 0}
     #err{color:#f87171;font-weight:bold;min-height:22px;margin-bottom:10px}
     .bar{display:none;justify-content:space-around;background:#1e293b;padding:10px;border-radius:10px;margin:10px auto;max-width:400px;font-size:1.1rem;font-weight:bold}
     .hi{color:#facc15}
@@ -30,10 +30,10 @@
   <h1>🔍 QRコード宝探しスキャナー</h1>
   <div class="box lock" id="lock">
     <div style="color:#ef4444;font-size:1.2rem;font-weight:bold;margin-bottom:10px">🔒 SECURITY LOCK</div>
-    <div>8桁のパスワードを入力してください</div>
-    <input type="text" inputmode="numeric" id="pin" placeholder="00000000" autocomplete="off">
+    <div>8桁のパスワードを入力してください<br><small style="color:#94a3b8">（8桁入力すると自動で解除されます）</small></div>
+    <input type="text" inputmode="numeric" id="pin" placeholder="00000000" maxlength="8" autocomplete="off" oninput="autoCheck()">
     <div id="err"></div>
-    <button type="button" onclick="unlock()">🔓 ロック解除</button>
+    <button type="button" onclick="autoCheck(true)">🔓 ロック解除</button>
   </div>
   <div class="box ready" id="ready">
     <div style="color:#4ade80;font-size:1.2rem;font-weight:bold;margin-bottom:10px">🔓 ロック解除成功！</div>
@@ -57,7 +57,7 @@
     const PASS="74694408",TOTAL=15;
     let found=new Set(),t0=0,tid=null,cool=false,actx=null;
     function snd(t){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!actx)actx=new AC();if(actx.state==='suspended')actx.resume();const n=actx.currentTime;if(t==='g'){const o=actx.createOscillator(),g=actx.createGain();o.frequency.setValueAtTime(880,n);o.frequency.setValueAtTime(1320,n+.1);g.gain.setValueAtTime(.3,n);g.gain.exponentialRampToValueAtTime(.01,n+.3);o.connect(g);g.connect(actx.destination);o.start(n);o.stop(n+.3)}else if(t==='d'){const o=actx.createOscillator(),g=actx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(150,n);g.gain.setValueAtTime(.2,n);g.gain.exponentialRampToValueAtTime(.01,n+.25);o.connect(g);g.connect(actx.destination);o.start(n);o.stop(n+.25)}else{[523,659,784,1046].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.setValueAtTime(f,n+i*.15);g.gain.setValueAtTime(.3,n+i*.15);g.gain.exponentialRampToValueAtTime(.01,n+i*.15+.5);o.connect(g);g.connect(actx.destination);o.start(n+i*.15);o.stop(n+i*.15+.5)})}}catch(e){}}
-    function unlock(){const v=document.getElementById('pin').value.replace(/[０-９]/g,s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0)).replace(/\s+/g,'');if(v===PASS){document.getElementById('lock').style.display='none';document.getElementById('ready').style.display='block';snd('g')}else{document.getElementById('err').textContent='❌ パスワードが違います！';document.getElementById('pin').value='';snd('d')}}
+    function autoCheck(btn){const el=document.getElementById('pin');const v=el.value.replace(/[０-９]/g,s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0)).replace(/\s+/g,'');if(v===PASS){document.getElementById('lock').style.display='none';document.getElementById('ready').style.display='block';snd('g')}else if(v.length>=8||btn){document.getElementById('err').textContent='❌ パスワードが違います！';el.value='';snd('d')}else{document.getElementById('err').textContent=''}}
     function start(){document.getElementById('ready').style.display='none';document.getElementById('bar').style.display='flex';document.getElementById('reader').style.display='block';document.getElementById('msg').textContent='カメラをQRコードに向けてね！';snd('g');const g=document.getElementById('grd');for(let i=1;i<=TOTAL;i++){const d=document.createElement('div');d.className='st';d.id='s'+i;d.textContent='#'+i;g.appendChild(d)}t0=Date.now();tid=setInterval(()=>{const e=Math.floor((Date.now()-t0)/1000);document.getElementById('tim').textContent=String(Math.floor(e/60)).padStart(2,'0')+':'+String(e%60).padStart(2,'0')},1000);new Html5Qrcode("reader").start({facingMode:"environment"},{fps:10,qrbox:{width:220,height:220}},scan).catch(()=>{document.getElementById('msg').style.color='#f87171';document.getElementById('msg').textContent='カメラを起動できませんでした'})}
     function scan(txt){if(cool)return;const m=txt.trim().match(/^TREASURE_(0[1-9]|1[0-5])$/),el=document.getElementById('msg');if(!m){snd('d');el.style.color='#f87171';el.textContent='❌ 宝のコードではありません！';cd();return}const num=parseInt(m[1],10);if(found.has(num)){snd('d');el.style.color='#facc15';el.textContent=`⚠️ #${num} は発見済みです！`;cd();return}found.add(num);snd('g');if(navigator.vibrate)navigator.vibrate(200);const s=document.getElementById('s'+num);s.classList.add('ok');s.textContent='GET!';const r=TOTAL-found.size;document.getElementById('rem').textContent=r;el.style.color='#4ade80';el.textContent=`✨ #${num} を発見！あと ${r} 個！`;cd();if(found.size===TOTAL){clearInterval(tid);setTimeout(()=>{snd('c');document.getElementById('ftim').textContent=document.getElementById('tim').textContent;document.getElementById('clr').style.display='flex'},600)}}
     function cd(){cool=true;setTimeout(()=>{cool=false},1500)}
