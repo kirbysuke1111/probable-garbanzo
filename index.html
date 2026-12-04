@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>QRコード宝探しスキャナー</title>
-  <script src="https://unpkg.com"></script>
+  <script src="https://cloudflare.com"></script>
   <style>
     body{font-family:sans-serif;background:#121826;color:#fff;text-align:center;margin:0;padding:15px}
     h1{font-size:1.4rem;color:#38bdf8;margin-bottom:10px}
@@ -58,6 +58,7 @@
     let found=new Set(),t0=0,tid=null,cool=false,actx=null;
     function snd(t){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!actx)actx=new AC();if(actx.state==='suspended')actx.resume();const n=actx.currentTime;if(t==='g'){const o=actx.createOscillator(),g=actx.createGain();o.frequency.setValueAtTime(880,n);o.frequency.setValueAtTime(1320,n+.1);g.gain.setValueAtTime(.3,n);g.gain.exponentialRampToValueAtTime(.01,n+.3);o.connect(g);g.connect(actx.destination);o.start(n);o.stop(n+.3)}else if(t==='d'){const o=actx.createOscillator(),g=actx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(150,n);g.gain.setValueAtTime(.2,n);g.gain.exponentialRampToValueAtTime(.01,n+.25);o.connect(g);g.connect(actx.destination);o.start(n);o.stop(n+.25)}else{[523,659,784,1046].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.setValueAtTime(f,n+i*.15);g.gain.setValueAtTime(.3,n+i*.15);g.gain.exponentialRampToValueAtTime(.01,n+i*.15+.5);o.connect(g);g.connect(actx.destination);o.start(n+i*.15);o.stop(n+i*.15+.5)})}}catch(e){}}
     function autoCheck(btn){const el=document.getElementById('pin');const v=el.value.replace(/[０-９]/g,s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0)).replace(/\s+/g,'');if(v===PASS){document.getElementById('lock').style.display='none';document.getElementById('ready').style.display='block';snd('g')}else if(v.length>=8||btn){document.getElementById('err').textContent='❌ パスワードが違います！';el.value='';snd('d')}else{document.getElementById('err').textContent=''}}
+    function loadLib(){return new Promise((res,rej)=>{if(window.Html5Qrcode)return res();const s=document.createElement('script');s.src='https://jsdelivr.net})}
     async function start(){
       document.getElementById('ready').style.display='none';
       document.getElementById('bar').style.display='flex';
@@ -70,6 +71,7 @@
       t0=Date.now();
       tid=setInterval(()=>{const e=Math.floor((Date.now()-t0)/1000);document.getElementById('tim').textContent=String(Math.floor(e/60)).padStart(2,'0')+':'+String(e%60).padStart(2,'0')},1000);
       try{
+        await loadLib();
         const cams=await Html5Qrcode.getCameras();
         if(!cams||cams.length===0){msg.style.color='#f87171';msg.textContent='❌ カメラが見つかりません（ブラウザの許可を確認してね）';return}
         const back=cams.find(c=>/back|rear|environment|背面/i.test(c.label))||cams[cams.length-1];
