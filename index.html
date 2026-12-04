@@ -17,7 +17,7 @@
     .bar{display:none;justify-content:space-around;background:#1e293b;padding:10px;border-radius:10px;margin:10px auto;max-width:400px;font-size:1.1rem;font-weight:bold}
     .hi{color:#facc15}
     #reader{width:100%;max-width:350px;margin:10px auto;border-radius:12px;overflow:hidden;border:3px solid #38bdf8;background:#000}
-    #msg{min-height:28px;font-size:1.1rem;font-weight:bold;margin:10px 0;color:#4ade80}
+    #msg{min-height:28px;font-size:1.05rem;font-weight:bold;margin:10px 0;color:#4ade80}
     .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-width:400px;margin:15px auto}
     .st{background:#1e293b;border:2px solid #334155;border-radius:8px;padding:12px 0;font-weight:bold;color:#64748b}
     .st.ok{background:#facc15;border-color:#fef08a;color:#0f172a}
@@ -58,7 +58,29 @@
     let found=new Set(),t0=0,tid=null,cool=false,actx=null;
     function snd(t){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!actx)actx=new AC();if(actx.state==='suspended')actx.resume();const n=actx.currentTime;if(t==='g'){const o=actx.createOscillator(),g=actx.createGain();o.frequency.setValueAtTime(880,n);o.frequency.setValueAtTime(1320,n+.1);g.gain.setValueAtTime(.3,n);g.gain.exponentialRampToValueAtTime(.01,n+.3);o.connect(g);g.connect(actx.destination);o.start(n);o.stop(n+.3)}else if(t==='d'){const o=actx.createOscillator(),g=actx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(150,n);g.gain.setValueAtTime(.2,n);g.gain.exponentialRampToValueAtTime(.01,n+.25);o.connect(g);g.connect(actx.destination);o.start(n);o.stop(n+.25)}else{[523,659,784,1046].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.setValueAtTime(f,n+i*.15);g.gain.setValueAtTime(.3,n+i*.15);g.gain.exponentialRampToValueAtTime(.01,n+i*.15+.5);o.connect(g);g.connect(actx.destination);o.start(n+i*.15);o.stop(n+i*.15+.5)})}}catch(e){}}
     function autoCheck(btn){const el=document.getElementById('pin');const v=el.value.replace(/[０-９]/g,s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0)).replace(/\s+/g,'');if(v===PASS){document.getElementById('lock').style.display='none';document.getElementById('ready').style.display='block';snd('g')}else if(v.length>=8||btn){document.getElementById('err').textContent='❌ パスワードが違います！';el.value='';snd('d')}else{document.getElementById('err').textContent=''}}
-    function start(){document.getElementById('ready').style.display='none';document.getElementById('bar').style.display='flex';document.getElementById('reader').style.display='block';document.getElementById('msg').textContent='カメラをQRコードに向けてね！';snd('g');const g=document.getElementById('grd');for(let i=1;i<=TOTAL;i++){const d=document.createElement('div');d.className='st';d.id='s'+i;d.textContent='#'+i;g.appendChild(d)}t0=Date.now();tid=setInterval(()=>{const e=Math.floor((Date.now()-t0)/1000);document.getElementById('tim').textContent=String(Math.floor(e/60)).padStart(2,'0')+':'+String(e%60).padStart(2,'0')},1000);new Html5Qrcode("reader").start({facingMode:"environment"},{fps:10,qrbox:{width:220,height:220}},scan).catch(()=>{document.getElementById('msg').style.color='#f87171';document.getElementById('msg').textContent='カメラを起動できませんでした'})}
+    async function start(){
+      document.getElementById('ready').style.display='none';
+      document.getElementById('bar').style.display='flex';
+      document.getElementById('reader').style.display='block';
+      const msg=document.getElementById('msg');
+      msg.textContent='カメラを準備中...';
+      snd('g');
+      const g=document.getElementById('grd');
+      for(let i=1;i<=TOTAL;i++){const d=document.createElement('div');d.className='st';d.id='s'+i;d.textContent='#'+i;g.appendChild(d)}
+      t0=Date.now();
+      tid=setInterval(()=>{const e=Math.floor((Date.now()-t0)/1000);document.getElementById('tim').textContent=String(Math.floor(e/60)).padStart(2,'0')+':'+String(e%60).padStart(2,'0')},1000);
+      try{
+        const cams=await Html5Qrcode.getCameras();
+        if(!cams||cams.length===0){msg.style.color='#f87171';msg.textContent='❌ カメラが見つかりません（ブラウザの許可を確認してね）';return}
+        const back=cams.find(c=>/back|rear|environment|背面/i.test(c.label))||cams[cams.length-1];
+        const qr=new Html5Qrcode("reader");
+        await qr.start(back.id,{fps:10,qrbox:{width:220,height:220}},scan);
+        msg.textContent='カメラをQRコードに向けてね！';
+      }catch(e){
+        msg.style.color='#f87171';
+        msg.textContent='❌ カメラエラー: '+(e.message||e);
+      }
+    }
     function scan(txt){if(cool)return;const m=txt.trim().match(/^TREASURE_(0[1-9]|1[0-5])$/),el=document.getElementById('msg');if(!m){snd('d');el.style.color='#f87171';el.textContent='❌ 宝のコードではありません！';cd();return}const num=parseInt(m[1],10);if(found.has(num)){snd('d');el.style.color='#facc15';el.textContent=`⚠️ #${num} は発見済みです！`;cd();return}found.add(num);snd('g');if(navigator.vibrate)navigator.vibrate(200);const s=document.getElementById('s'+num);s.classList.add('ok');s.textContent='GET!';const r=TOTAL-found.size;document.getElementById('rem').textContent=r;el.style.color='#4ade80';el.textContent=`✨ #${num} を発見！あと ${r} 個！`;cd();if(found.size===TOTAL){clearInterval(tid);setTimeout(()=>{snd('c');document.getElementById('ftim').textContent=document.getElementById('tim').textContent;document.getElementById('clr').style.display='flex'},600)}}
     function cd(){cool=true;setTimeout(()=>{cool=false},1500)}
   </script>
