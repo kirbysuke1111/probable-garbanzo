@@ -8,7 +8,7 @@
   <script src="./jsQR.js"></script>
   <style>
     body{font-family:sans-serif;background:#121826;color:#fff;text-align:center;margin:0;padding:15px}
-    h1{font-size:1.4rem;color:#38bdf8;margin-bottom:10px}
+    h1{font-size:1.35rem;color:#38bdf8;margin-bottom:10px}
     .box{background:#1e293b;padding:25px 20px;border-radius:12px;max-width:360px;margin:25px auto}
     .lock{border:2px solid #ef4444}
     .ready{display:none;border:2px solid #4ade80}
@@ -16,15 +16,16 @@
     #err{color:#f87171;font-weight:bold;min-height:22px;margin-bottom:10px}
     .bar{display:none;justify-content:space-around;background:#1e293b;padding:10px;border-radius:10px;margin:10px auto;max-width:400px;font-size:1.1rem;font-weight:bold}
     .hi{color:#facc15}
-    #cam-box{display:none;position:relative;width:100%;max-width:350px;margin:10px auto;border-radius:12px;overflow:hidden;border:3px solid #38bdf8;background:#000}
+    #cam-box{display:none;position:relative;width:100%;max-width:340px;margin:10px auto;border-radius:12px;overflow:hidden;border:3px solid #38bdf8;background:#000}
     video{width:100%;height:auto;display:block}
-    .frame{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:180px;height:180px;border:3px dashed rgba(56,189,248,0.85);border-radius:12px;pointer-events:none}
+    .frame{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:180px;height:180px;border:3px dashed rgba(56,189,248,0.9);border-radius:12px;pointer-events:none}
     #msg{min-height:28px;font-size:1.05rem;font-weight:bold;margin:10px 0;color:#4ade80}
     .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-width:400px;margin:15px auto}
     .st{background:#1e293b;border:2px solid #334155;border-radius:8px;padding:12px 0;font-weight:bold;color:#64748b}
     .st.ok{background:#facc15;border-color:#fef08a;color:#0f172a}
     button{background:#38bdf8;color:#0f172a;border:none;padding:14px;font-size:1.1rem;font-weight:bold;border-radius:8px;cursor:pointer;width:100%}
     button.grn{background:#4ade80}
+    #snap-btn{display:none;max-width:340px;margin:8px auto;background:#facc15;color:#0f172a}
     #clr{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,.95);z-index:100;flex-direction:column;justify-content:center;align-items:center;padding:20px;box-sizing:border-box}
   </style>
 </head>
@@ -46,10 +47,11 @@
     <div>残り: <span id="rem" class="hi">15</span> 個</div>
     <div>タイム: <span id="tim" class="hi">00:00</span></div>
   </div>
-  <div id="cam-box">
+  <div id="cam-box" onclick="forceScan()">
     <video id="vid" autoplay playsinline muted></video>
     <div class="frame"></div>
   </div>
+  <button type="button" id="snap-btn" onclick="forceScan()">📸 画面をタップして強制スキャン</button>
   <canvas id="cvs" style="display:none"></canvas>
   <div id="msg"></div>
   <div class="grid" id="grd"></div>
@@ -62,12 +64,39 @@
   <script>
     const PASS="74694408",TOTAL=15;
     let found=new Set(),t0=0,tid=null,cool=false,actx=null;
+
     function snd(t){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!actx)actx=new AC();if(actx.state==='suspended')actx.resume();const n=actx.currentTime;if(t==='g'){const o=actx.createOscillator(),g=actx.createGain();o.frequency.setValueAtTime(880,n);o.frequency.setValueAtTime(1320,n+.1);g.gain.setValueAtTime(.3,n);g.gain.exponentialRampToValueAtTime(.01,n+.3);o.connect(g);g.connect(actx.destination);o.start(n);o.stop(n+.3)}else if(t==='d'){const o=actx.createOscillator(),g=actx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(150,n);g.gain.setValueAtTime(.2,n);g.gain.exponentialRampToValueAtTime(.01,n+.25);o.connect(g);g.connect(actx.destination);o.start(n);o.stop(n+.25)}else{[523,659,784,1046].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.setValueAtTime(f,n+i*.15);g.gain.setValueAtTime(.3,n+i*.15);g.gain.exponentialRampToValueAtTime(.01,n+i*.15+.5);o.connect(g);g.connect(actx.destination);o.start(n+i*.15);o.stop(n+i*.15+.5)})}}catch(e){}}
+
     function autoCheck(btn){const el=document.getElementById('pin');const v=el.value.replace(/[０-９]/g,s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0)).replace(/\s+/g,'');if(v===PASS){document.getElementById('lock').style.display='none';document.getElementById('ready').style.display='block';snd('g')}else if(v.length>=8||btn){document.getElementById('err').textContent='❌ パスワードが違います！';el.value='';snd('d')}else{document.getElementById('err').textContent=''}}
+
+    function analyzeFrame(manual){
+      const vid=document.getElementById('vid');
+      if(vid.readyState!==vid.HAVE_ENOUGH_DATA) return;
+      const cvs=document.getElementById('cvs'),ctx=cvs.getContext('2d',{willReadFrequently:true});
+      const w=vid.videoWidth||640,h=vid.videoHeight||480;
+      cvs.width=w;cvs.height=h;
+      ctx.drawImage(vid,0,0,w,h);
+      const img=ctx.getImageData(0,0,w,h);
+      const code=jsQR(img.data,w,h,{inversionAttempts:"attemptBoth"});
+      if(code&&code.data){
+        scan(code.data);
+      }else if(manual){
+        const el=document.getElementById('msg');
+        el.style.color='#facc15';
+        el.textContent='🔍 読み取れませんでした。少し離して明るい場所で試してね！';
+      }
+    }
+
+    function forceScan(){
+      cool=false;
+      analyzeFrame(true);
+    }
+
     async function start(){
       document.getElementById('ready').style.display='none';
       document.getElementById('bar').style.display='flex';
       document.getElementById('cam-box').style.display='block';
+      document.getElementById('snap-btn').style.display='block';
       const msg=document.getElementById('msg');
       msg.textContent='カメラを起動中...';
       snd('g');
@@ -76,27 +105,19 @@
       t0=Date.now();
       tid=setInterval(()=>{const e=Math.floor((Date.now()-t0)/1000);document.getElementById('tim').textContent=String(Math.floor(e/60)).padStart(2,'0')+':'+String(e%60).padStart(2,'0')},1000);
       try{
-        const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:640},height:{ideal:480}},audio:false});
+        const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
         const vid=document.getElementById('vid');
         vid.srcObject=stream;
         await vid.play();
         if(typeof jsQR==='undefined'){msg.style.color='#f87171';msg.textContent='❌ jsQR.jsが見つかりません';return}
         msg.textContent='QRコードを30cmほど離して枠に合わせてね！';
-        const cvs=document.getElementById('cvs'),ctx=cvs.getContext('2d',{willReadFrequently:true});
-        setInterval(()=>{
-          if(cool || vid.readyState!==vid.HAVE_ENOUGH_DATA) return;
-          const w=vid.videoWidth||640,h=vid.videoHeight||480;
-          cvs.width=w;cvs.height=h;
-          ctx.drawImage(vid,0,0,w,h);
-          const img=ctx.getImageData(0,0,w,h);
-          const code=jsQR(img.data,w,h,{inversionAttempts:"attemptBoth"});
-          if(code&&code.data)scan(code.data);
-        },200);
+        setInterval(()=>{ if(!cool) analyzeFrame(false); },300);
       }catch(e){
         msg.style.color='#f87171';
         msg.textContent='❌ カメラエラー: '+(e.message||e);
       }
     }
+
     function scan(txt){if(cool)return;const m=txt.trim().match(/^TREASURE_(0[1-9]|1[0-5])$/),el=document.getElementById('msg');if(!m){snd('d');el.style.color='#f87171';el.textContent='❌ 宝のコードではありません！('+txt+')';cd();return}const num=parseInt(m[1],10);if(found.has(num)){snd('d');el.style.color='#facc15';el.textContent=`⚠️ #${num} は発見済みです！`;cd();return}found.add(num);snd('g');if(navigator.vibrate)navigator.vibrate(200);const s=document.getElementById('s'+num);s.classList.add('ok');s.textContent='GET!';const r=TOTAL-found.size;document.getElementById('rem').textContent=r;el.style.color='#4ade80';el.textContent=`✨ #${num} を発見！あと ${r} 個！`;cd();if(found.size===TOTAL){clearInterval(tid);setTimeout(()=>{snd('c');document.getElementById('ftim').textContent=document.getElementById('tim').textContent;document.getElementById('clr').style.display='flex'},600)}}
     function cd(){cool=true;setTimeout(()=>{cool=false},1500)}
   </script>
