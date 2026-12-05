@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>QRコード宝探しスキャナー</title>
+  <script src="./jsQR.js"></script>
   <style>
     body{font-family:sans-serif;background:#121826;color:#fff;text-align:center;margin:0;padding:15px}
     h1{font-size:1.4rem;color:#38bdf8;margin-bottom:10px}
@@ -15,8 +16,9 @@
     #err{color:#f87171;font-weight:bold;min-height:22px;margin-bottom:10px}
     .bar{display:none;justify-content:space-around;background:#1e293b;padding:10px;border-radius:10px;margin:10px auto;max-width:400px;font-size:1.1rem;font-weight:bold}
     .hi{color:#facc15}
-    #cam-box{display:none;width:100%;max-width:350px;margin:10px auto;border-radius:12px;overflow:hidden;border:3px solid #38bdf8;background:#000}
+    #cam-box{display:none;position:relative;width:100%;max-width:350px;margin:10px auto;border-radius:12px;overflow:hidden;border:3px solid #38bdf8;background:#000}
     video{width:100%;height:auto;display:block}
+    .frame{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:180px;height:180px;border:3px dashed rgba(56,189,248,0.85);border-radius:12px;pointer-events:none}
     #msg{min-height:28px;font-size:1.05rem;font-weight:bold;margin:10px 0;color:#4ade80}
     .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-width:400px;margin:15px auto}
     .st{background:#1e293b;border:2px solid #334155;border-radius:8px;padding:12px 0;font-weight:bold;color:#64748b}
@@ -44,7 +46,11 @@
     <div>残り: <span id="rem" class="hi">15</span> 個</div>
     <div>タイム: <span id="tim" class="hi">00:00</span></div>
   </div>
-  <div id="cam-box"><video id="vid" autoplay playsinline muted></video></div>
+  <div id="cam-box">
+    <video id="vid" autoplay playsinline muted></video>
+    <div class="frame"></div>
+  </div>
+  <canvas id="cvs" style="display:none"></canvas>
   <div id="msg"></div>
   <div class="grid" id="grd"></div>
   <div id="clr">
@@ -70,31 +76,28 @@
       t0=Date.now();
       tid=setInterval(()=>{const e=Math.floor((Date.now()-t0)/1000);document.getElementById('tim').textContent=String(Math.floor(e/60)).padStart(2,'0')+':'+String(e%60).padStart(2,'0')},1000);
       try{
-        const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+        const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:640},height:{ideal:480}},audio:false});
         const vid=document.getElementById('vid');
         vid.srcObject=stream;
         await vid.play();
-        if(!('BarcodeDetector' in window)){
-          msg.style.color='#facc15';
-          msg.textContent='カメラOK！（この機種はQR自動読取に非対応のためChromeで開いてね）';
-          return;
-        }
-        const det=new BarcodeDetector({formats:['qr_code']});
-        msg.textContent='カメラをQRコードに向けてね！';
-        setInterval(async()=>{
-          if(vid.readyState===vid.HAVE_ENOUGH_DATA){
-            try{
-              const codes=await det.detect(vid);
-              if(codes.length>0)scan(codes[0].rawValue);
-            }catch(e){}
-          }
-        },300);
+        if(typeof jsQR==='undefined'){msg.style.color='#f87171';msg.textContent='❌ jsQR.jsが見つかりません';return}
+        msg.textContent='QRコードを30cmほど離して枠に合わせてね！';
+        const cvs=document.getElementById('cvs'),ctx=cvs.getContext('2d',{willReadFrequently:true});
+        setInterval(()=>{
+          if(cool || vid.readyState!==vid.HAVE_ENOUGH_DATA) return;
+          const w=vid.videoWidth||640,h=vid.videoHeight||480;
+          cvs.width=w;cvs.height=h;
+          ctx.drawImage(vid,0,0,w,h);
+          const img=ctx.getImageData(0,0,w,h);
+          const code=jsQR(img.data,w,h,{inversionAttempts:"attemptBoth"});
+          if(code&&code.data)scan(code.data);
+        },200);
       }catch(e){
         msg.style.color='#f87171';
-        msg.textContent='❌ カメラ起動エラー: '+(e.message||e);
+        msg.textContent='❌ カメラエラー: '+(e.message||e);
       }
     }
-    function scan(txt){if(cool)return;const m=txt.trim().match(/^TREASURE_(0[1-9]|1[0-5])$/),el=document.getElementById('msg');if(!m){snd('d');el.style.color='#f87171';el.textContent='❌ 宝のコードではありません！';cd();return}const num=parseInt(m[1],10);if(found.has(num)){snd('d');el.style.color='#facc15';el.textContent=`⚠️ #${num} は発見済みです！`;cd();return}found.add(num);snd('g');if(navigator.vibrate)navigator.vibrate(200);const s=document.getElementById('s'+num);s.classList.add('ok');s.textContent='GET!';const r=TOTAL-found.size;document.getElementById('rem').textContent=r;el.style.color='#4ade80';el.textContent=`✨ #${num} を発見！あと ${r} 個！`;cd();if(found.size===TOTAL){clearInterval(tid);setTimeout(()=>{snd('c');document.getElementById('ftim').textContent=document.getElementById('tim').textContent;document.getElementById('clr').style.display='flex'},600)}}
+    function scan(txt){if(cool)return;const m=txt.trim().match(/^TREASURE_(0[1-9]|1[0-5])$/),el=document.getElementById('msg');if(!m){snd('d');el.style.color='#f87171';el.textContent='❌ 宝のコードではありません！('+txt+')';cd();return}const num=parseInt(m[1],10);if(found.has(num)){snd('d');el.style.color='#facc15';el.textContent=`⚠️ #${num} は発見済みです！`;cd();return}found.add(num);snd('g');if(navigator.vibrate)navigator.vibrate(200);const s=document.getElementById('s'+num);s.classList.add('ok');s.textContent='GET!';const r=TOTAL-found.size;document.getElementById('rem').textContent=r;el.style.color='#4ade80';el.textContent=`✨ #${num} を発見！あと ${r} 個！`;cd();if(found.size===TOTAL){clearInterval(tid);setTimeout(()=>{snd('c');document.getElementById('ftim').textContent=document.getElementById('tim').textContent;document.getElementById('clr').style.display='flex'},600)}}
     function cd(){cool=true;setTimeout(()=>{cool=false},1500)}
   </script>
 </body>
